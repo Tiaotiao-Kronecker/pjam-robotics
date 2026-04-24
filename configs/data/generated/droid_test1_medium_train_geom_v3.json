@@ -1,0 +1,6 @@
+{
+  "manifest_path": "/home/user/dataset/pjwam/curated/v1/index/droid_test1_medium_train_pcd_apf_geom_v3.jsonl",
+  "dataset_root": null,
+  "require_quality": true,
+  "split": "train"
+}

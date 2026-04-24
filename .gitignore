@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Env
+.venv/
+venv/
+.env
+
+# Logs and artifacts
+logs/
+outputs/
+wandb/
+runs/
+checkpoints/
+
+# Editors
+.idea/
+.vscode/
+
+# OS
+.DS_Store

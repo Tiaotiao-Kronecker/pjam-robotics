@@ -1,0 +1,6 @@
+{
+  "manifest_path": "curated/v1/index/train_pcd_apf_geom_v2.jsonl",
+  "dataset_root": null,
+  "require_quality": true,
+  "split": "train"
+}

@@ -1,0 +1,6 @@
+{
+  "manifest_path": "curated/v1/index/droid_train_w16_s8.jsonl",
+  "dataset_root": null,
+  "require_quality": true,
+  "split": "train"
+}

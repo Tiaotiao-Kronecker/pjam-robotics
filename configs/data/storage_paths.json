@@ -1,0 +1,6 @@
+{
+  "dataset_root": "/home/user/dataset/pjwam",
+  "runs_root": "/home/user/runs/pjwam",
+  "curated_version": "v1",
+  "experiment": "exp_dev"
+}

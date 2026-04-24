@@ -1,0 +1,335 @@
+# Active Worklog
+
+- Last updated: 2026-04-24
+- Repository: `/home/user/projects/point-jepa-wam`
+
+## Current Objective
+- Turn the second-layer implementation plan into concrete repo code on real DROID pilot data.
+- The active implementation slice has now shifted to the Stage 2 mainline: real DROID pilot -> pointcloud enrichment -> proxy action-PF asset generation -> Stage 2 action-conditioned comparison.
+
+## Current Execution Slice
+- Reference baseline remains `stage1_jepa`; `stage2_use_actions` stays archived, and selective `stage2_use_action_pf_geom_v3` remains the strongest Stage 2 continuation branch but no longer qualifies as a promoted mainline candidate after the multiseed follow-up.
+- Active Stage 2 branch remains `stage2_use_action_pf`, and the immediate implementation target has now advanced to `geom_v3`.
+- `geom_v3` adds local-neighborhood geometry summaries on top of `geom_v2`; the active model path now pairs `attention_max` token pooling with a predictor-side action-PF token-context fusion layer so `z_t` can attend to the most relevant anchors before predicting `z_{t+1}`.
+- The context block has now been upgraded to a selective variant with low-temperature attention, explicit top-k token selection, and a learnable residual scale so the predictor is forced to route through a small anchor subset instead of averaging across all tokens.
+- A Stage 3 sparse-flow skeleton is now wired into the model/trainer/config surface, but it is still disabled by default and not part of the active training objective.
+- Latest verification result on the medium subset is now available for the selective three-way rerun dated 2026-04-20: `stage2_use_action_pf_geom_v3` now beats both `stage1_jepa` and `stage2_use_action_pf_geom_v2` on the same medium manifests.
+- Latest selective three-way rerun report:
+  - JSON: `/home/user/runs/pjwam/ablation_reports/medium_compare_stage1_vs_geom_v2_vs_geom_v3_context_rerun_20260420_20260420-155850.json`
+  - Markdown: `/home/user/runs/pjwam/ablation_reports/medium_compare_stage1_vs_geom_v2_vs_geom_v3_context_rerun_20260420_20260420-155850.md`
+  - best `val_loss_jepa`: `geom_v3=1.576e-06`, `stage1_jepa=2.062e-06`, `geom_v2=2.580e-06`
+- Current interpretation of the rerun:
+  - the selective context controls (`temperature=0.35`, `topk=8`, `residual_scale_init=0.5`) materially changed the ranking on the medium subset
+  - this is the first medium-subset result where a Stage 2 branch beats the image-only baseline
+  - the result is still only single-seed and on a non-scene-disjoint split, so it is an engineering mainline update rather than a publication-grade conclusion
+- Latest multiseed follow-up on the selective rerun is now available:
+  - JSON: `/home/user/runs/pjwam/ablation_reports/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_selective_20260420_20260420-224116.json`
+  - Markdown: `/home/user/runs/pjwam/ablation_reports/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_selective_20260420_20260420-224116.md`
+  - aggregate best `val_loss_jepa`:
+    - `stage1_jepa`: mean `2.504e-06`, std `3.65e-07`
+    - `geom_v3`: mean `5.151e-06`, std `2.82e-06`
+    - `geom_v2`: mean `8.542e-06`, std `4.60e-06`
+  - per-seed ranking:
+    - seed `0`: `geom_v3` best, `stage1_jepa` second, `geom_v2` third
+    - seeds `1/2`: `stage1_jepa` best, `geom_v3` second, `geom_v2` third
+  - interpretation:
+    - the single-seed `geom_v3` win did not survive multiseed evaluation
+    - selective `geom_v3` still materially improves over `geom_v2` on average
+    - seed variance remains too high to treat selective `geom_v3` as a stable replacement for the image-only baseline
+- Latest three-way report:
+  - JSON: `/home/user/runs/pjwam/ablation_reports/medium_compare_stage1_vs_geom_v2_vs_geom_v3_context_20260413-211735.json`
+  - Markdown: `/home/user/runs/pjwam/ablation_reports/medium_compare_stage1_vs_geom_v2_vs_geom_v3_context_20260413-211735.md`
+  - best `val_loss_jepa`: `stage1_jepa=2.062e-06`, `geom_v3=2.452e-06`, `geom_v2=2.580e-06`
+- Latest multiseed follow-up report on the same medium compare is now available:
+  - JSON: `/home/user/runs/pjwam/ablation_reports/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_20260414-133237.json`
+  - Markdown: `/home/user/runs/pjwam/ablation_reports/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_20260414-133237.md`
+  - aggregate best `val_loss_jepa`:
+    - `stage1_jepa`: mean `2.504e-06`, std `3.65e-07`
+    - `geom_v3`: mean `4.704e-06`, std `1.84e-06`
+    - `geom_v2`: mean `8.542e-06`, std `4.60e-06`
+  - per-seed ranking is stable: all three seeds rank `stage1_jepa` best, `geom_v3` second, `geom_v2` third
+- A dedicated Action-PF context diagnostic CLI now exists at `scripts/inspect_action_pf_context.py`.
+- Latest full-val `geom_v3` context diagnosis on `medium_compare_stage2_use_action_pf_geom_v3` was written to:
+  - `/home/user/runs/pjwam/medium_compare_stage1_vs_geom_v2_vs_geom_v3_context_20260413-211735_medium_compare_stage2_use_action_pf_geom_v3_1a1ac0dd/logs/action_pf_context_diag_val.json`
+  - headline result: `attention_top1≈0.01564` with `K=64` and normalized entropy `≈1.0`, which means the context attention is effectively uniform
+  - gate result: `gate_mean≈0.4903`, `gate_max≈0.5536`, indicating the gate is also nearly constant across windows/steps
+  - interpretation: the new `geom_v3` context branch changes the latent (`delta_ratio≈0.351`) but mostly as a uniform residual, not as a selective anchor-reading mechanism yet
+- Cross-seed `geom_v3` diagnostics now exist for the multiseed runs:
+  - seed `1`: `/home/user/runs/pjwam/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_seed1_20260414-111816_medium_compare_stage2_use_action_pf_geom_v3_9feae97e/logs/action_pf_context_diag_val.json`
+  - seed `2`: `/home/user/runs/pjwam/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_seed2_20260414-122538_medium_compare_stage2_use_action_pf_geom_v3_21343fb0/logs/action_pf_context_diag_val.json`
+  - shared result across seeds:
+    - `attention_top1` stays near uniform (`0.01564` to `0.01569` for `K=64`)
+    - normalized attention entropy stays `≈1.0`
+    - local-anchor preference remains negligible (`local_anchor_attention_gain` near `0`)
+    - attention-weighted influence stays almost identical to uniform token averaging
+  - interpretation: `geom_v3` is consistently better than `geom_v2`, but the current predictor-side context block still behaves mostly like a soft, nearly uniform residual conditioner instead of a selective anchor reader
+- A renewed full-val diagnostic now exists for the winning selective rerun:
+  - `/home/user/runs/pjwam/medium_compare_stage1_vs_geom_v2_vs_geom_v3_context_rerun_20260420_20260420-155850_medium_compare_stage2_use_action_pf_geom_v3_3519535b/logs/action_pf_context_diag_val_selective_fullval.json`
+  - headline result: `selected_token_count=8`, `attention_top1≈0.12513`, and normalized attention entropy `≈0.5`
+  - interpretation of the new attention stats:
+    - the selective controls are definitely active now because the model only routes through `8/64` tokens instead of all tokens
+    - within those selected tokens the attention is still almost uniform (`top1≈1/8`), so the model is not yet showing sharp learned preference among the surviving anchors
+    - `gate_mean≈0.4926` remains close to the earlier run, so the gate is still fairly steady rather than strongly input-adaptive
+    - `local_anchor_attention_gain≈-0.259` is now negative on average, so the new win is not explained by stronger local-anchor preference
+    - practical reading: the current gain over `stage1_jepa` is more consistent with hard sparsification and reduced residual mixing than with a genuinely selective anchor-reading mechanism
+- Cross-seed full-val diagnostics now exist for the weaker selective multiseed runs:
+  - seed `1`: `/home/user/runs/pjwam/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_selective_20260420_seed1_20260420-202055_medium_compare_stage2_use_action_pf_geom_v3_17be7d07/logs/action_pf_context_diag_val_selective_fullval.json`
+  - seed `2`: `/home/user/runs/pjwam/medium_multiseed_stage1_vs_geom_v2_vs_geom_v3_context_selective_20260420_seed2_20260420-213102_medium_compare_stage2_use_action_pf_geom_v3_b1ba2d9f/logs/action_pf_context_diag_val_selective_fullval.json`
+  - cross-seed comparison against the winning seed `0`:
+    - within-topk attention stays almost perfectly uniform for all seeds (`attention_top1≈1/8`, normalized entropy `≈0.5`)
+    - learned residual scale is almost unchanged across seeds (`context_residual_scale≈0.497` to `0.499`)
+    - seed `0` win corresponds to a mixed routing regime: `local_anchor_attention_mass≈0.241`, `gate_mean≈0.4926`, `delta_ratio≈0.213`
+    - seed `1` collapse corresponds to near-all-local routing: `local_anchor_attention_mass≈0.989`, `gate_mean≈0.4812`, `delta_ratio≈0.150`, `attention_weighted_influence≈0.720`
+    - seed `2` underperformance corresponds to the opposite extreme: `local_anchor_attention_mass≈0.0`, `gate_mean≈0.4893`, `delta_ratio≈0.271`, `context_norm≈0.547`
+  - interpretation:
+    - the unstable factor is not sharper or flatter attention inside the top-k set
+    - the unstable factor is which token subset gets selected, because the routing flips between almost-all-local and almost-no-local across seeds
+    - selective `geom_v3` is therefore behaving like a seed-sensitive token-router, not yet a robust geometry-conditioned reader
+- A first hard-quota stabilization attempt has now been implemented and quick-validated:
+  - code path now supports `action_pf_context_local_quota`, which can reserve part of the context top-k set for local-anchor tokens and the remainder for non-local tokens
+  - the first trial used a hard `4 local + 4 non-local` split for `topk=8`
+  - quick validation run: `/home/user/runs/pjwam/exp_dev/logs/stage1_summary.json`
+  - result: best `val_loss_jepa≈9.814e-06`, which is much worse than both the old seed-`0` selective rerun (`1.576e-06`) and the stable `stage1_jepa` baseline (`2.062e-06`)
+  - interpretation: a hard quota is too rigid and over-constrains routing; the next fix should be a softer routing-balance bias rather than a fixed local/non-local split
+- Immediate next mainline target: diagnose why selective `geom_v3` wins on seed `0` but collapses on seeds `1/2`, then decide whether the right next change is seed-robust context regularization, tokenizer normalization, or scene-disjoint revalidation.
+
+## Active Planning Docs
+- `plan/2026-04-01_Point-JEPA-WAM/AD_第一层计划_第一性原理.md`
+- `plan/2026-04-01_Point-JEPA-WAM/AE_第二层计划_DROID先行_Stage3引入仿真.md`
+- `plan/2026-04-01_Point-JEPA-WAM/AH_本机磁盘与数据落地策略.md`
+- `plan/2026-04-01_Point-JEPA-WAM/AI_磁盘空间监控器规划.md`
+- `plan/2026-04-01_Point-JEPA-WAM/AJ_数据与产物目录布局规划.md`
+- `plan/2026-04-01_Point-JEPA-WAM/AK_ActionPF_Anchor与单步例子说明.md`
+
+## Current Code Status
+- Repo scaffold exists: `configs/`, `src/`, `scripts/`, `tests/`, `plan/`, `worklog/`.
+- Planning docs are in-repo and ready to be translated into implementation.
+- Storage layout module exists in `src/utils/storage_layout.py`.
+- Canonical directory bootstrap script exists in `scripts/bootstrap_storage.py`.
+- Canonical dataset and run directories have been created at `/home/user/dataset/pjwam` and `/home/user/runs/pjwam`.
+- Disk monitor logic exists in `src/utils/space_monitor.py`.
+- Disk monitor CLI exists in `scripts/space_monitor.py`.
+- Disk write preflight hooks exist in `src/utils/space_hooks.py` and are exposed through `scripts/space_monitor.py preflight`.
+- DROID window-manifest schema exists in `src/data/droid_manifest.py`.
+- DROID manifest builder and loader interfaces exist in `src/data/droid_dataset.py`.
+- DROID episode-level curation module exists in `src/data/droid_curation.py`.
+- Real DROID metadata reader exists in `src/data/droid_metadata_reader.py`.
+- DROID subset index generator exists in `src/data/droid_subset_index.py`.
+- DROID transform and collate module exists in `src/data/droid_transforms.py`.
+- Proxy action-PF asset builder now exists in `src/data/droid_action_pf.py`.
+- `src/data/droid_action_pf.py` now supports versioned tokenizers: `v1`, `geom_v2`, and `geom_v3`.
+- Config-driven DROID dataset loading exists in `src/data/droid_dataset_config.py`.
+- Minimal Stage 1 JEPA model exists in `src/models/stage1_jepa.py`.
+- Minimal Stage 1 trainer exists in `src/trainers/stage1_jepa_trainer.py`.
+- `src/models/stage1_jepa.py` now supports action-PF pooling modes and a reserved sparse flow head skeleton.
+- `src/models/stage1_jepa.py` now also supports an optional predictor-side action-PF context fusion block that turns per-token hidden features into a latent-conditioned action context for `geom_v3` / Stage 3 skeleton runs.
+- `src/models/stage1_jepa.py` now further supports selective context-fusion controls: `action_pf_context_temperature`, `action_pf_context_topk`, and `action_pf_context_residual_scale_init`.
+- `src/models/stage1_jepa.py` now also supports `action_pf_context_local_quota` so context top-k routing can optionally reserve a fixed number of local-anchor tokens.
+- `src/trainers/stage1_jepa_trainer.py` now reserves `flow_loss_weight` / flow metrics plumbing for future Stage 3 use.
+- Stage 1 now includes an optional pointcloud encoder branch with weak residual fusion into image latents, guarded by `pcd_mask` and disabled by default.
+- Trainer-side device transfer and forward path now pass `pcd` and `pcd_mask` through to the model when `use_pointcloud=true`.
+- Geometry-enabled preset configs now exist at `configs/data/droid_dataset_pcd.json`, `configs/train/stage1_jepa_pcd.json`, and `configs/train/stage1_jepa_pcd_qgate.json`.
+- Stage 1 training now accepts an explicit `seed`, seeds Python/NumPy/Torch/CUDA, and uses a seeded dataloader generator so ablation comparisons are reproducible.
+- Offline Stage 1 metrics dashboard exists in `src/eval/stage1_dashboard.py` and `scripts/render_stage1_dashboard.py`.
+- First action-conditioned ablation hook exists: `use_actions + predict_actions + action_loss_weight`, with `loss_act` and `total_loss` wired through training, validation, logs, and dashboard.
+- Official train presets now exist for baseline, `use_actions`, and `use_actions + L_act` under `configs/train/`.
+- A geometry-enriched action-PF preset now exists at `configs/train/stage2_use_action_pf_geom_v2.json`.
+- Geometry-enriched presets now also exist at `configs/train/stage2_use_action_pf_geom_v3.json` and `configs/train/stage3_sparse_flow_skeleton.json`.
+- A dedicated Stage 1 ablation-suite runner exists to execute the official presets on the same manifest pair and emit JSON/Markdown comparison reports.
+- Training summaries, checkpoint events, dashboards, and ablation reports now carry `config_fingerprint` and `run_tag` for run-to-run traceability.
+- A real-manifest readiness checker now exists and the latest machine status report is written at `/home/user/dataset/pjwam/curated/v1/reports/real_manifest_readiness_latest.json`.
+- DROID subset scan to metadata index CLI exists in `scripts/build_droid_subset_index.py`.
+- DROID raw metadata index to episode JSONL CLI exists in `scripts/build_droid_episodes.py`.
+- Episode-to-window manifest builder CLI exists in `scripts/build_droid_manifest.py`.
+- `src/data/droid_metadata_reader.py` now supports processed DROID episodes that provide `frame_mapping.csv` plus per-frame RGB/depth assets, and it aligns trajectory rows with `original_step_index`.
+- The reader now handles real DROID HDF5 keys under `observation/robot_state/*` and skips HDF5 groups when searching dataset candidates.
+- Config-driven dataset inspection CLI exists in `scripts/inspect_droid_dataset.py`.
+- First training-side batch inspection CLI exists in `scripts/inspect_droid_batch.py`.
+- Proxy action-PF asset generation CLI exists in `scripts/build_droid_action_pf_tokens.py`.
+- `scripts/build_droid_action_pf_tokens.py` now supports schema-aware output naming via `--tokenizer-schema`, `--asset-name`, and `--manifest-suffix`.
+- `scripts/build_droid_action_pf_tokens.py` now also supports local neighborhood extraction via `--local-neighbor-count`.
+- The real pilot batch contract has been checked on `curated/v1/index/train.jsonl`: batch shapes resolve as `frames=[2,16,3,128,128]`, `action_canonical=[2,16,7]`, and the current absence of `pcd` / `action_pf_token` assets is represented by zero-filled tensors plus masks.
+- A first detailed alignment spot-check on `AUTOLab+0d4edc83+2023-10-21-20h-27m-53s_s0000_e0016` confirms that `frame_mapping new_index -> original_step_index -> timestamp/state/action` is consistent for offsets `0/7/15`, and the paired RGB/depth files exist with expected shapes (`RGB 720x1280x3`, `depth 720x1280`).
+- A first point-cloud generation slice now exists:
+  - `src/geometry/zed_calibration.py`
+  - `src/geometry/droid_pointcloud.py`
+  - `scripts/build_droid_pointclouds.py`
+- The point-cloud builder supports two paths:
+  - prefer semantic intrinsics/extrinsics from `trajectory_valid.h5` when present
+  - otherwise fall back to `trajectory.h5` serial extrinsics + local `SN<serial>.conf` ZED intrinsics
+- Local ZED calibration files for the current pilot subset now live under `/home/user/dataset/pjwam/geometry/v1/calib/zed`.
+- Enriched point-cloud manifests now exist:
+  - `/home/user/dataset/pjwam/curated/v1/index/train_pcd.jsonl`
+  - `/home/user/dataset/pjwam/curated/v1/index/val_pcd.jsonl`
+- Enriched action-PF manifests now exist:
+  - `/home/user/dataset/pjwam/curated/v1/index/train_pcd_apf.jsonl`
+  - `/home/user/dataset/pjwam/curated/v1/index/val_pcd_apf.jsonl`
+- Geometry-enriched medium action-PF manifests now exist:
+  - `/home/user/dataset/pjwam/curated/v1/index/droid_test1_medium_train_pcd_apf_geom_v2.jsonl`
+  - `/home/user/dataset/pjwam/curated/v1/index/droid_test1_medium_val_pcd_apf_geom_v2.jsonl`
+- Geometry-enriched medium action-PF manifests now also exist for `geom_v3`:
+  - `/home/user/dataset/pjwam/curated/v1/index/droid_test1_medium_train_pcd_apf_geom_v3.jsonl`
+  - `/home/user/dataset/pjwam/curated/v1/index/droid_test1_medium_val_pcd_apf_geom_v3.jsonl`
+- First-pass point-cloud assets now exist under `/home/user/dataset/pjwam/geometry/v1/pointcloud` and currently occupy about `45M`.
+- First-pass proxy action-PF assets now exist under `/home/user/dataset/pjwam/geometry/v1/flow/action_pf`.
+- Geometry-enriched proxy action-PF assets now also exist under `/home/user/dataset/pjwam/geometry/v1/flow/action_pf_geom_v2`.
+- Geometry-enriched proxy action-PF assets now also exist under `/home/user/dataset/pjwam/geometry/v1/flow/action_pf_geom_v3`.
+- Point-cloud readiness now passes for the enriched manifests via `/home/user/dataset/pjwam/curated/v1/reports/pcd_manifest_readiness_latest.json`.
+- Action-PF readiness now passes for the enriched manifests via `/home/user/dataset/pjwam/curated/v1/reports/action_pf_manifest_readiness_latest.json`.
+- Batch inspection on `train_pcd.jsonl` now reports `pcd_mask_true=32 / 32`, and the first frame contains `1024` non-zero sampled points after transform-time loading.
+- Batch inspection on `train_pcd_apf.jsonl` now reports `action_pf_token=[2,16,64,11]` with `action_pf_token_mask=[2,16]`.
+- Batch inspection on `droid_test1_medium_train_pcd_apf_geom_v2.jsonl` now reports `action_pf_token=[2,16,64,22]` with `action_pf_token_mask=[2,16]`.
+- Batch inspection on `droid_test1_medium_train_pcd_apf_geom_v3.jsonl` now reports `action_pf_token=[2,16,64,32]` with `action_pf_token_mask=[2,16]`.
+- A dedicated single-seed compare has now run on the medium subset:
+  - report: `/home/user/runs/pjwam/ablation_reports/medium_compare_action_pf_geom_v2_seed0_20260410-134724.json`
+  - markdown: `/home/user/runs/pjwam/ablation_reports/medium_compare_action_pf_geom_v2_seed0_20260410-134724.md`
+  - `stage1_jepa`: `val_loss_jepa = 2.062e-06`
+  - `stage2_use_action_pf`: `val_loss_jepa = 5.588e-06`
+  - `stage2_use_action_pf_geom_v2`: `val_loss_jepa = 2.580e-06`
+- Current interpretation:
+  - legacy action-PF remains clearly weaker than the no-action baseline
+  - `geom_v2` closes most of the gap and is the only viable Stage 2 continuation line
+  - the next iteration should improve token selection/aggregation rather than revisit raw-action conditioning
+- A tiny real-data smoke has now verified the Stage 3 sparse-flow skeleton runs end-to-end without enabling flow supervision:
+  - report: `/home/user/runs/pjwam/ablation_reports/smoke_stage3_sparse_flow_skeleton_geom_v3_20260410-163415.json`
+  - markdown: `/home/user/runs/pjwam/ablation_reports/smoke_stage3_sparse_flow_skeleton_geom_v3_20260410-163415.md`
+  - `stage3_sparse_flow_skeleton`: `1 epoch x 5 train steps x 5 val steps` completed successfully on medium `geom_v3`
+- A short real pointcloud smoke run now exists at `/home/user/runs/pjwam/exp_pcd_smoke_20260408`, confirming that `train_pcd/val_pcd -> transform -> Stage1 pointcloud branch -> checkpoint/log/dashboard` is closed end-to-end.
+- A seeded three-way geometry comparison now exists at `/home/user/runs/pjwam/ablation_reports/pilot_compare_geometry_seeded_20260408-140345.{json,md}`.
+- On that seeded pilot compare, `stage1_jepa_pcd` improves over `stage1_jepa` on `val_loss_jepa` (`1.95e-04` vs `2.91e-04`), while `stage1_jepa_pcd_qgate` is numerically identical to `stage1_jepa_pcd`.
+- The current pilot `pcd_quality` signal is saturated: `depth_score = extrinsics_score = 1.0` for all current enriched train frames, so the present quality gate is a no-op sanity path rather than a meaningful filter.
+- Stage 1/2 trainer now supports `use_action_pf_tokens`, so the model can condition on `action_pf_token` instead of raw 7D actions.
+- A new Stage 2 preset now exists at `configs/train/stage2_use_action_pf.json`.
+- A seeded real-data Stage 2 comparison now exists at `/home/user/runs/pjwam/ablation_reports/pilot_compare_stage2_action_pf_20260408-154347.{json,md}`.
+- On that seeded Stage 2 compare over `train_pcd_apf/val_pcd_apf`, `stage2_use_actions` is best on validation (`1.74e-04`), `stage2_use_action_pf` is slightly better than image-only baseline (`2.78e-04` vs `2.91e-04`) but clearly worse than raw-action conditioning.
+- A full-val 3-seed Stage 2 comparison now exists at `/home/user/runs/pjwam/ablation_reports/pilot_compare_stage2_action_pf_multiseed_20260408-170251.{json,md}`.
+- On that multiseed compare, `stage2_use_action_pf` has the best mean best-val JEPA loss (`1.07e-04`) but very high seed variance (`std 1.30e-04`), while `stage2_use_actions` is the most stable branch (`mean 1.33e-04`, `std 2.33e-05`).
+- Per-seed winners on the multiseed Stage 2 compare are mixed: `use_actions` wins seed `0`, while `use_action_pf` wins seeds `1` and `2`; this means the current proxy tokenizer is promising but not yet stable enough to displace raw-action conditioning as the safer mainline.
+- Stage 1 training CLI exists in `scripts/train_stage1.py`.
+- DROID manifest validation CLI exists in `scripts/validate_droid_manifest.py`.
+- Worklog refresh command exists in `scripts/worklog.py`.
+- Worklog tracker exists in `scripts/worklog.py`.
+- Shared storage config exists in `configs/data/storage_paths.json` and `src/utils/project_config.py`.
+- Dataset config exists in `configs/data/droid_dataset.json`.
+- Storage, monitor, manifest, curation, and dataset-config unit tests pass with `unittest`.
+- Core data loading pipeline and the minimal Stage 1 model/trainer path exist; richer world-model and planner modules are still pending.
+
+- A reusable remote reduced-sync module now exists in `src/data/droid_remote_subset.py`.
+- A remote subset sync CLI now exists in `scripts/sync_droid_remote_subset.py` and has already generated the deterministic `droid_test1_medium` 80/20 split plan under `/home/user/dataset/pjwam/raw/manifests/droid_test1_medium`.
+- An end-to-end subset rebuild orchestrator now exists in `scripts/rebuild_droid_subset_pipeline.py` to run `metadata index -> episodes -> train/val manifest -> pointcloud -> action-PF -> readiness` for any synced raw subset.
+- The real `droid_test1_medium` sync is currently in progress from `TargetServer-wangchen:/data1/zoyo/projects/droid_test1/test1` into `/home/user/dataset/pjwam/raw/droid_test1_medium` using the reduced asset contract plus `trajectory_valid.h5`.
+- The `droid_test1_medium` raw sync is complete locally at `/home/user/dataset/pjwam/raw/droid_test1_medium` with `80` train episodes and `20` val episodes.
+- The medium-subset rebuild pipeline now completes successfully through manifest, pointcloud, and action-PF generation; the final summary is `/home/user/dataset/pjwam/raw/manifests/droid_test1_medium/pipeline_summary.json`.
+- Generated dataset configs now exist at `configs/data/generated/droid_test1_medium_train.json` and `configs/data/generated/droid_test1_medium_val.json`.
+- The current medium-subset readiness report is `ready=false` only because the split is not scene-disjoint; there is no train/val episode overlap and sampled asset audit passes.
+- A medium-subset multiseed comparison is now running under suite `medium_compare_stage2_action_pf_multiseed_e3_s400_fullval_20260409-123959` against `droid_test1_medium_{train,val}_pcd_apf` with seeds `0/1/2` and presets `stage1_jepa`, `stage2_use_actions`, `stage2_use_action_pf`.
+- The medium-subset multiseed comparison has finished at `/home/user/runs/pjwam/ablation_reports/medium_compare_stage2_action_pf_multiseed_e3_s400_fullval_20260409-123959.json`.
+- On `droid_test1_medium`, aggregate ranking is now `stage1_jepa` (`mean 2.50e-06`) < `stage2_use_action_pf` (`mean 4.04e-06`) << `stage2_use_actions` (`mean 2.54e-05`) on `val_loss_jepa`.
+- The previous pilot-era decision to treat `stage2_use_actions` as the safer Stage 2 mainline no longer holds on the medium subset.
+## Open Decisions Or Blockers
+- Need to convert the remaining second-layer plan into concrete interfaces and scripts.
+- Real DROID subset scan to metadata index to episode JSONL is implemented, but it still assumes the local subset is already laid out under a raw-episode directory tree.
+- First-pass transform and batch-contract code for frames, point clouds, actions, and quality masks is implemented and consumed by the Stage 1 trainer.
+- Checkpoint save preflight, resume, latest-checkpoint auto-discovery, rolling retention, and explicit checkpoint reporting are integrated in the Stage 1 trainer.
+- The repo now supports the first `L_act` ablation, but the default baseline still remains `E + P + L_jepa`.
+- The current `L_act` is a minimal action-reconstruction auxiliary loss, not yet the full `A_pf` tokenizer design from the Stage 2 plan.
+- The current `A_pf` is still a deterministic proxy tokenizer derived from pointcloud anchors + EE-centered translation weighting, not the final learned or geometry-supervised point-flow tokenizer.
+- The current pilot is still too small to treat the multiseed ranking as a paper-level conclusion; right now it only supports engineering prioritization and stability analysis.
+- The first ablation matrix is encoded as config presets and now includes geometry-aware `geom_v2` / selective `geom_v3` comparisons on the medium subset; however, the selective-`geom_v3` win only appears on seed `0`, while aggregate multiseed ranking still favors `stage1_jepa`.
+- The managed dataset root now contains a reduced real DROID pilot subset plus canonical manifests and enriched pointcloud assets under `/home/user/dataset/pjwam`.
+- A reduced real DROID pilot subset has been copied locally under `/home/user/dataset/pjwam/raw/droid_test1_pilot/{train,val}` using `hand_camera` assets only.
+- Canonical real manifests now exist at `/home/user/dataset/pjwam/curated/v1/index/train.jsonl` and `/home/user/dataset/pjwam/curated/v1/index/val.jsonl`.
+- The latest readiness check at `/home/user/dataset/pjwam/curated/v1/reports/real_manifest_readiness_latest.json` returns `ready=true`.
+- A first real-data Stage 1 smoke ablation report exists at `/home/user/runs/pjwam/ablation_reports/pilot_smoke_real_droid_20260407-171622.json`.
+- A longer real-data Stage 1 comparison report now exists at `/home/user/runs/pjwam/ablation_reports/pilot_compare_real_droid_long_20260407-205432.json`.
+- On the earlier unseeded `5 epoch / 40 step` real-pilot run, `stage1_jepa` beat `stage2_use_actions`, but after adding deterministic seeding and moving to the enriched `train_pcd_apf/val_pcd_apf` pair, `stage2_use_actions` is now the strongest Stage 2 line on the local pilot.
+- The model now consumes `pcd`, but only via a weak residual branch; we still have not measured whether noisy DROID wrist geometry helps or hurts versus the image-only baseline.
+- DROID pointcloud quality remains a real risk, especially for wrist-camera frames, but the current curation path does not yet expose informative per-frame quality scores; stronger quality-aware geometry filtering is therefore blocked on better metadata or geometry-derived diagnostics.
+- `pytest` is not installed in the current environment, so local test execution currently uses stdlib tools.
+
+## Next Actions
+1. Reset the stable reference line on the medium subset to `stage1_jepa`, because the selective `geom_v3` win did not hold across seeds.
+2. Keep selective `stage2_use_action_pf_geom_v3` as the only active Stage 2 continuation branch, because it still beats `geom_v2` clearly and remains the closest geometry-conditioned line to the baseline.
+3. Treat token-subset collapse as the current primary bug, but avoid hard local/non-local quotas: the first `4/4` split regressed badly on a quick medium rerun.
+4. Tighten the selective context design with softer balance controls instead, for example local/non-local score normalization, routing-temperature calibration by anchor group, or a penalty that discourages all-local and all-nonlocal collapse without forcing a fixed split.
+5. Repeat the same compare on a scene-disjoint split before treating any `geom_v3` improvement as paper-level evidence.
+
+## Resume Commands
+- `python scripts/worklog.py status`
+- `python scripts/worklog.py refresh`
+- `python scripts/bootstrap_storage.py --dry-run`
+- `python scripts/bootstrap_storage.py`
+- `python scripts/space_monitor.py sample`
+- `python scripts/space_monitor.py watch --interval 300 --iterations 12`
+- `python scripts/space_monitor.py preflight --target-key dataset_curated --estimated-write-gb 20`
+- `python scripts/check_real_manifest_readiness.py --sample-limit 8`
+- `python scripts/build_droid_subset_index.py --input-root /path/to/droid_subset`
+- `python scripts/build_droid_episodes.py --index /path/to/droid_metadata_index.jsonl`
+- `python scripts/build_droid_manifest.py --episodes /path/to/episodes.jsonl --window-size 16 --stride 8`
+- `python scripts/build_droid_action_pf_tokens.py --manifest curated/v1/index/train_pcd.jsonl`
+- `python scripts/inspect_droid_dataset.py`
+- `python scripts/inspect_droid_batch.py --batch-size 1 --image-size 128 128 --num-points 1024`
+- `python scripts/train_stage1.py --config configs/train/stage1_jepa.json`
+- `python scripts/train_stage1.py --config configs/train/stage1_jepa_pcd.json`
+- `python scripts/train_stage1.py --config configs/train/stage1_jepa_pcd_qgate.json`
+- `python scripts/train_stage1.py --config configs/train/stage2_use_actions.json`
+- `python scripts/train_stage1.py --config configs/train/stage2_use_action_pf.json`
+- `python scripts/train_stage1.py --config configs/train/stage2_use_actions_lact.json`
+- `python scripts/run_stage1_multiseed_ablation.py --suite-name pilot_compare_stage2_action_pf_multiseed --seed 0 --seed 1 --seed 2 --preset configs/train/stage1_jepa.json --preset configs/train/stage2_use_actions.json --preset configs/train/stage2_use_action_pf.json --manifest-path curated/v1/index/train_pcd_apf.jsonl --val-manifest-path curated/v1/index/val_pcd_apf.jsonl --epochs 3 --steps-per-epoch 40`
+- `python scripts/run_stage1_ablation_suite.py --suite-name pilot_compare --manifest-path curated/v1/index/train.jsonl --val-manifest-path curated/v1/index/val.jsonl --epochs 1 --steps-per-epoch 50 --val-steps-per-epoch 20`
+- `python scripts/render_stage1_dashboard.py --summary /path/to/stage1_summary.json`
+- `python scripts/validate_droid_manifest.py <manifest.jsonl>`
+- `find /home/user/dataset/pjwam /home/user/runs/pjwam -maxdepth 3 -type d | sort`
+- `sed -n '1,240p' plan/2026-04-01_Point-JEPA-WAM/AI_磁盘空间监控器规划.md`
+- `python -m unittest discover -s tests -p 'test_*.py'`
+- `find . -maxdepth 2 -type f | sort`
+- `sed -n '1,220p' plan/2026-04-01_Point-JEPA-WAM/AE_第二层计划_DROID先行_Stage3引入仿真.md`
+
+## Notes
+- Dataset and run paths should stay outside the repo tree.
+- Use `plan/2026-04-01_Point-JEPA-WAM/` as the authoritative design reference.
+- The remote SSH alias is `TargetServer-wangchen` via `JumpServer`; the earlier `TargetSever-wangchen` spelling was wrong.
+- The reduced local pilot copy strategy only syncs `trajectory.h5`, `metadata_*.json`, `rgb_stereo_valid/frame_mapping.*`, `rgb_stereo_valid/hand_camera`, and `depth/hand_camera`.
+- Stage 1 now emits `stage1_metrics.jsonl`, `stage1_summary.json`, and `stage1_dashboard.html` under the run `logs/` directory.
+- When `action_loss_weight > 0`, the trainer also emits `loss_act`, `total_loss`, `val_loss_act`, and `val_total_loss`.
+- Canonical experiment entrypoints are now the three preset configs in `configs/train/`, rather than one ad hoc training json.
+- Canonical comparison entrypoint is `scripts/run_stage1_ablation_suite.py`, which writes reports under `runs_root/ablation_reports/`.
+- Comparison artifacts now include `config_fingerprint` and `run_tag`, and suite-generated experiment names are timestamped plus fingerprint-suffixed to avoid accidental overwrite.
+- Canonical manifest readiness artifact is `/home/user/dataset/pjwam/curated/v1/reports/real_manifest_readiness_latest.json`.
+
+## Auto Snapshot
+- Generated at: 2026-04-24T19:17:28.252694
+- Git: git repository unavailable
+- Module status:
+- worklog tracker: present (`scripts/worklog.py`)
+- storage bootstrap: present (`scripts/bootstrap_storage.py`)
+- disk monitor: present (`scripts/space_monitor.py`)
+- disk preflight hooks: present (`src/utils/space_hooks.py`)
+- droid manifest schema: present (`src/data/droid_manifest.py`)
+- manifest readiness checker: present (`src/data/manifest_readiness.py`)
+- droid curation: present (`src/data/droid_curation.py`)
+- droid raw metadata reader: present (`src/data/droid_metadata_reader.py`)
+- droid subset indexer: present (`src/data/droid_subset_index.py`)
+- droid transforms: present (`src/data/droid_transforms.py`)
+- droid action-pf builder: present (`src/data/droid_action_pf.py`)
+- droid dataset config: present (`src/data/droid_dataset_config.py`)
+- stage1 jepa model: present (`src/models/stage1_jepa.py`)
+- stage1 trainer: present (`src/trainers/stage1_jepa_trainer.py`)
+- config fingerprint utils: present (`src/utils/config_fingerprint.py`)
+- stage1 dashboard: present (`src/eval/stage1_dashboard.py`)
+- stage1 ablation suite: present (`src/eval/stage1_ablation.py`)
+- subset index builder: present (`scripts/build_droid_subset_index.py`)
+- episode builder: present (`scripts/build_droid_episodes.py`)
+- manifest builder: present (`scripts/build_droid_manifest.py`)
+- action-pf builder: present (`scripts/build_droid_action_pf_tokens.py`)
+- dataset inspector: present (`scripts/inspect_droid_dataset.py`)
+- manifest readiness cli: present (`scripts/check_real_manifest_readiness.py`)
+- batch inspector: present (`scripts/inspect_droid_batch.py`)
+- stage1 train entrypoint: present (`scripts/train_stage1.py`)
+- stage1 ablation runner: present (`scripts/run_stage1_ablation_suite.py`)
+- stage1 multiseed ablation runner: present (`scripts/run_stage1_multiseed_ablation.py`)
+- stage1 dashboard renderer: present (`scripts/render_stage1_dashboard.py`)
+- manifest validator: present (`scripts/validate_droid_manifest.py`)
+- Planning root: `plan/2026-04-01_Point-JEPA-WAM`
+- tests: tests/test_config_fingerprint.py, tests/test_droid_action_pf.py, tests/test_droid_curation.py, tests/test_droid_dataset.py, tests/test_droid_dataset_config.py, tests/test_droid_manifest.py, tests/test_droid_metadata_reader.py, tests/test_droid_pointcloud.py, tests/test_droid_remote_subset.py, tests/test_droid_subset_index.py, tests/test_droid_transforms.py, tests/test_manifest_readiness.py, tests/test_project_config.py, tests/test_space_hooks.py, tests/test_space_monitor.py, tests/test_stage1_ablation.py, tests/test_stage1_jepa.py, tests/test_stage1_multiseed_ablation.py, tests/test_stage1_trainer.py, tests/test_storage_layout.py, tests/test_train_presets.py, tests/test_worklog.py
+- suggested commands: `python scripts/worklog.py status`, `python scripts/worklog.py refresh`, `python scripts/bootstrap_storage.py --dry-run`, `python scripts/space_monitor.py sample`, `python scripts/check_real_manifest_readiness.py --sample-limit 8`, `python scripts/space_monitor.py preflight --target-key dataset_curated --estimated-write-gb 20`, `python scripts/build_droid_subset_index.py --input-root /path/to/droid_subset`, `python scripts/build_droid_episodes.py --index /path/to/droid_metadata_index.jsonl`, `python scripts/build_droid_manifest.py --episodes /path/to/episodes.jsonl --window-size 16 --stride 8`, `python scripts/build_droid_action_pf_tokens.py --manifest curated/v1/index/train_pcd.jsonl`, `python scripts/inspect_droid_dataset.py`, `python scripts/inspect_droid_batch.py --batch-size 1 --image-size 128 128 --num-points 1024`, `python scripts/train_stage1.py --config configs/train/stage1_jepa.json`, `python scripts/train_stage1.py --config configs/train/stage1_jepa_pcd.json`, `python scripts/train_stage1.py --config configs/train/stage1_jepa_pcd_qgate.json`, `python scripts/train_stage1.py --config configs/train/stage2_use_actions.json`, `python scripts/train_stage1.py --config configs/train/stage2_use_action_pf.json`, `python scripts/train_stage1.py --config configs/train/stage2_use_actions_lact.json`, `python scripts/run_stage1_ablation_suite.py --suite-name pilot_compare --manifest-path curated/v1/index/train.jsonl --val-manifest-path curated/v1/index/val.jsonl --epochs 1 --steps-per-epoch 50 --val-steps-per-epoch 20`, `python scripts/run_stage1_multiseed_ablation.py --suite-name pilot_compare_stage2_action_pf_multiseed --seed 0 --seed 1 --seed 2 --preset configs/train/stage1_jepa.json --preset configs/train/stage2_use_actions.json --preset configs/train/stage2_use_action_pf.json --manifest-path curated/v1/index/train_pcd_apf.jsonl --val-manifest-path curated/v1/index/val_pcd_apf.jsonl --epochs 3 --steps-per-epoch 40`, `python scripts/render_stage1_dashboard.py --summary /path/to/stage1_summary.json`, `python scripts/validate_droid_manifest.py <manifest.jsonl>`
